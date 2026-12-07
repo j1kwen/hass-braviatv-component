@@ -132,10 +132,17 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
             request_refresh_debouncer=Debouncer(
                 hass, _LOGGER, cooldown=0.5, immediate=False
             ),
-            always_update=False,
+            # The data object is mutated in place by push callbacks and polled
+            # updates alike. With always_update=False the coordinator sees the
+            # same object each cycle and never notifies entities, leaving them
+            # stuck at the value from the very first refresh.
+            always_update=True,
         )
         self.remote = remote
         self.adb = adb
+        # logcat streaming needs a dedicated connection: adb-shell serialises
+        # commands per device, so a long-running stream starves shell() calls.
+        self._logcat_adb: AdbDeviceTcpAsync | None = None
         self.host: str = config_entry.data["host"]
         self.mac: str = config_entry.data.get("mac", "00:00:00:00:00:00")
         self.psk: str | None = config_entry.data.get(CONF_PSK)
@@ -215,9 +222,25 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
             await self._rest_connect()
 
         if self.data.adb_available and self.config_entry.options.get(CONF_ENABLE_LOGCAT, True):
-            self._logcat_task = self.config_entry.async_create_background_task(
-                self.hass, self._watch_logcat(), f"{DOMAIN} logcat {self.host}"
+            from .helpers import create_adb, ensure_adb_key
+
+            self._logcat_adb = create_adb(
+                self.hass, self.host, int(self.config_entry.data.get("adb_port", 5555))
             )
+            try:
+                signer = await self.hass.async_add_executor_job(ensure_adb_key, self.hass)
+                connected = await self._logcat_adb.connect(
+                    rsa_keys=[signer], auth_timeout_s=1.0
+                )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("ADB logcat connection failed: %s", err)
+                connected = False
+            if connected:
+                self._logcat_task = self.config_entry.async_create_background_task(
+                    self.hass, self._watch_logcat(), f"{DOMAIN} logcat {self.host}"
+                )
+            else:
+                self._logcat_adb = None
 
     async def _adb_connect(self) -> bool:
         """Connect the built-in Python ADB client."""
@@ -263,6 +286,8 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
             self._logcat_task = None
         if self.adb is not None and self.adb.available:
             await self.adb.close()
+        if self._logcat_adb is not None and self._logcat_adb.available:
+            await self._logcat_adb.close()
         if self.remote is not None:
             self.remote.disconnect()
         if self.rest is not None:
@@ -270,11 +295,12 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
 
     async def _watch_logcat(self) -> None:
         """Stream ADB logcat and turn relevant events into refreshes."""
-        assert self.adb is not None
+        logcat_adb = self._logcat_adb
+        assert logcat_adb is not None
         pattern = re.compile(r"(ActivityTaskManager|MediaSession|am_|WindowManager)", re.I)
         while True:
             try:
-                async for line in self.adb.streaming_shell(
+                async for line in logcat_adb.streaming_shell(
                     "logcat -b events,main -v brief ActivityTaskManager:I MediaSessionService:I WindowManager:I *:S"
                 ):
                     if pattern.search(line) and time.monotonic() - self._last_event > 1.0:
@@ -320,6 +346,9 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
                     data.volume_muted = volume.get("mute", False)
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.debug("REST status failed: %s", err)
+                    # A TV that is off rejects most REST calls. Reflect that
+                    # instead of keeping the stale on state forever.
+                    data.is_on = False
 
             if data.adb_available and self.adb is not None and data.is_on:
                 await self._adb_update(data)
@@ -606,12 +635,26 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
         await self.rest.set_picture_setting(target, value)
 
     async def async_adb_shell(self, command: str) -> str:
-        """Run an ADB shell command."""
-        if self.adb is None or not self.adb.available:
-            await self._adb_connect()
-        if self.adb is None or not self.adb.available:
-            raise RuntimeError("ADB is not available")
-        return await self.adb.shell(command, timeout_s=20)
+        """Run an ADB shell command, reconnecting once if the socket is stale."""
+        from adb_shell.exceptions import TcpTimeoutException
+
+        for attempt in range(2):
+            if self.adb is None or not self.adb.available:
+                await self._adb_connect()
+            if self.adb is None or not self.adb.available:
+                raise RuntimeError("ADB is not available")
+            try:
+                return await self.adb.shell(command, timeout_s=20)
+            except (TcpTimeoutException, ConnectionError) as err:
+                if attempt:
+                    raise RuntimeError(f"ADB command failed: {err}") from err
+                _LOGGER.debug("ADB shell timed out, reconnecting: %s", err)
+                try:
+                    await self.adb.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                self.data.adb_available = await self._adb_connect()
+        raise RuntimeError("ADB is not available")
 
     async def async_adb_pull(self, device_path: str, local_path: str) -> None:
         """Pull a file from the TV."""
