@@ -58,6 +58,22 @@ Add **Sony Bravia TV** from Settings → Devices & services. Discovered
 TVs appear automatically. Choose which transports to enable and complete the
 Android TV Remote pairing by entering the PIN shown on the TV.
 
+### Discovery
+
+Home Assistant can discover the TV through three channels:
+
+- **Android TV Remote mDNS** (`_androidtvremote2._tcp.local.`): the TV must be
+  awake with the Android TV Remote Service running.
+- **Sony SSDP** (`urn:schemas-sony-com:service:ScalarWebAPI:1`): IP Control and
+  UPnP/SSDP must be enabled on the TV.
+- **DHCP**: updates the host of an already configured TV when its IP changes.
+  It does not discover new TVs.
+
+mDNS and SSDP use multicast and require the TV and Home Assistant to be on the
+same Layer 2 network. If your router or Wi-Fi access point blocks multicast
+between clients, discovery will not work — add the TV manually with its IP
+address instead.
+
 Options let you change the fallback poll interval, enable/disable ADB logcat
 events, and add extra app names to the source list.
 

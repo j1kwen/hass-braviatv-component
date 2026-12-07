@@ -39,7 +39,9 @@
     },
     "abort": {
       "already_configured": "该电视已配置",
-      "cannot_connect": "无法连接"
+      "cannot_connect": "无法连接",
+      "no_devices_found": "未找到匹配的电视",
+      "not_bravia_device": "不是 BRAVIA 电视"
     }
   },
   "options": {

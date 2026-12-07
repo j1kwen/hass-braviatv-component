@@ -1,12 +1,20 @@
 {
   "domain": "braviatv_custom",
   "name": "Sony Bravia TV",
+  "categories": ["media_entertainment.tv_streaming"],
   "codeowners": ["@j1kwen"],
   "config_flow": true,
+  "connectivity": ["network"],
   "dependencies": ["ssdp"],
+  "dhcp": [
+    {
+      "registered_devices": true
+    }
+  ],
   "documentation": "https://github.com/j1kwen/hass-braviatv-component",
   "integration_type": "device",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/j1kwen/hass-braviatv-component/issues",
   "loggers": ["androidtvremote2", "adb_shell", "pybravia"],
   "requirements": [
     "androidtvremote2==0.3.3",
@@ -20,5 +28,5 @@
     }
   ],
   "zeroconf": ["_androidtvremote2._tcp.local."],
-  "version": "2.0.0"
+  "version": "2.0.1"
 }

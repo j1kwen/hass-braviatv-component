@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from urllib.parse import urlparse
 
 import voluptuous as vol
 
@@ -13,7 +14,13 @@ from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.device_registry import format_mac
-from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+from homeassistant.helpers.service_info.ssdp import (
+    ATTR_UPNP_FRIENDLY_NAME,
+    ATTR_UPNP_MODEL_NAME,
+    ATTR_UPNP_UDN,
+    SsdpServiceInfo,
+)
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import (
@@ -137,10 +144,13 @@ class BraviaTVConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._name = discovery_info.name.removesuffix(
             "._androidtvremote2._tcp.local."
         )
-        mac = discovery_info.properties.get("bt") or discovery_info.host
-        self._mac = format_mac(mac) if ":" in str(mac) else str(mac)
+        if not (mac := discovery_info.properties.get("bt")):
+            return self.async_abort(reason="cannot_connect")
+        self._mac = format_mac(mac)
         await self.async_set_unique_id(self._mac)
-        self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
+        self._abort_if_unique_id_configured(
+            updates={CONF_HOST: self._host, CONF_NAME: self._name}
+        )
         self.context["title_placeholders"] = {"name": self._name}
         return await self.async_step_discover_confirm()
 
@@ -148,14 +158,51 @@ class BraviaTVConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self, discovery_info: SsdpServiceInfo
     ) -> config_entries.ConfigFlowResult:
         """Handle Sony Bravia SSDP discovery."""
-        self._host = discovery_info.host
-        self._name = discovery_info.name or DEFAULT_NAME
-        mac = discovery_info.properties.get("mac", self._host)
-        self._mac = format_mac(mac) if ":" in str(mac) else str(mac)
-        await self.async_set_unique_id(self._mac)
-        self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
+        host = urlparse(str(discovery_info.ssdp_location)).hostname
+        if host is None:
+            return self.async_abort(reason="cannot_connect")
+        self._host = host
+        upnp = discovery_info.upnp
+        await self.async_set_unique_id(upnp.get(ATTR_UPNP_UDN, host))
+        self._abort_if_unique_id_configured()
+        self._async_abort_entries_match({CONF_HOST: host})
+        scalarweb = upnp.get("X_ScalarWebAPI_DeviceInfo", {})
+        service_types = scalarweb.get("X_ScalarWebAPI_ServiceList", {}).get(
+            "X_ScalarWebAPI_ServiceType", []
+        )
+        if service_types and "videoScreen" not in service_types:
+            return self.async_abort(reason="not_bravia_device")
+        model = upnp.get(ATTR_UPNP_MODEL_NAME, "")
+        friendly = upnp.get(ATTR_UPNP_FRIENDLY_NAME, "")
+        self._name = (
+            f"{model} ({friendly})"
+            if model and friendly
+            else model or friendly or DEFAULT_NAME
+        )
+        self._mac = str(
+            discovery_info.properties.get("mac") or upnp.get(ATTR_UPNP_UDN) or host
+        )
         self.context["title_placeholders"] = {"name": self._name}
         return await self.async_step_discover_confirm()
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> config_entries.ConfigFlowResult:
+        """Update the host of a known TV that got a new IP address."""
+        mac = format_mac(discovery_info.macaddress)
+        for entry in self._async_current_entries(include_ignore=False):
+            try:
+                entry_mac = format_mac(entry.data.get("mac", ""))
+            except (ValueError, TypeError):
+                continue
+            if entry_mac == mac:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={CONF_HOST: discovery_info.ip},
+                    reason="already_configured",
+                    reload_even_if_entry_is_unchanged=False,
+                )
+        return self.async_abort(reason="no_devices_found")
 
     async def async_step_discover_confirm(
         self, user_input: dict[str, Any] | None = None

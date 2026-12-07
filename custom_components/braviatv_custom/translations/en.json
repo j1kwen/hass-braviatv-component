@@ -39,7 +39,9 @@
     },
     "abort": {
       "already_configured": "This TV is already configured",
-      "cannot_connect": "Cannot connect"
+      "cannot_connect": "Cannot connect",
+      "no_devices_found": "No matching TV found",
+      "not_bravia_device": "Not a BRAVIA TV"
     }
   },
   "options": {
