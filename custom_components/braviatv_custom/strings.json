@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sony Bravia TV (Custom)",
+        "description": "Choose the transports to enable. Android TV Remote provides push state; ADB and REST are fallbacks.",
+        "data": {
+          "host": "Host",
+          "name": "Name",
+          "use_remote": "Use Android TV Remote protocol (push, recommended)",
+          "use_adb": "Use built-in ADB client",
+          "use_rest": "Use Sony REST IP Control",
+          "psk": "IP Control pre-shared key",
+          "use_ssl": "Use HTTPS for REST",
+          "adb_port": "ADB port",
+          "scan_interval": "Fallback poll interval (seconds)"
+        }
+      },
+      "pair": {
+        "title": "Pair with Android TV",
+        "description": "Enter the PIN shown on {name}.",
+        "data": { "pin": "PIN" }
+      },
+      "discover_confirm": {
+        "title": "Set up {name}",
+        "description": "Choose which transports to enable for this TV.",
+        "data": {
+          "use_remote": "Use Android TV Remote protocol (push, recommended)",
+          "use_adb": "Use built-in ADB client",
+          "use_rest": "Use Sony REST IP Control",
+          "psk": "IP Control pre-shared key",
+          "adb_port": "ADB port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect",
+      "invalid_auth": "Invalid PIN"
+    },
+    "abort": {
+      "already_configured": "This TV is already configured",
+      "cannot_connect": "Cannot connect"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Fallback poll interval (seconds)",
+          "enable_logcat": "Use ADB logcat events",
+          "app_list": "Additional apps"
+        }
+      }
+    }
+  }
+}

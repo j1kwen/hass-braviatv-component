@@ -1,0 +1,66 @@
+adb_shell:
+  name: ADB shell
+  description: Run a shell command on the TV using the built-in Python ADB client.
+  target:
+    entity:
+      integration: braviatv_custom
+      domain: media_player
+  fields:
+    command:
+      name: Command
+      description: Shell command to run.
+      required: true
+      example: "dumpsys window | grep mCurrentFocus"
+      selector:
+        text:
+
+adb_pull_push:
+  name: ADB file transfer
+  description: Upload or download a file between Home Assistant and the TV.
+  target:
+    entity:
+      integration: braviatv_custom
+      domain: media_player
+  fields:
+    device_path:
+      name: Device path
+      description: Path on the TV.
+      required: true
+      example: "/storage/self/primary/Download/example.txt"
+      selector:
+        text:
+    local_path:
+      name: Local path
+      description: Path on the Home Assistant host.
+      required: true
+      example: "/config/www/example.txt"
+      selector:
+        text:
+    method:
+      name: Method
+      description: Download from the TV or upload to the TV.
+      required: true
+      default: pull
+      selector:
+        select:
+          options:
+            - value: pull
+              label: Download (pull)
+            - value: push
+              label: Upload (push)
+
+adb_screencap:
+  name: ADB screenshot
+  description: Take a screenshot on the TV and save it on the Home Assistant host.
+  target:
+    entity:
+      integration: braviatv_custom
+      domain: media_player
+  fields:
+    local_path:
+      name: Directory
+      description: Existing directory on the Home Assistant host.
+      required: true
+      example: "/config/www/"
+      selector:
+        text:
