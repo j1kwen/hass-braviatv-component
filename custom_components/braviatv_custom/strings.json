@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Sony Bravia TV (Custom)",
+        "title": "Sony Bravia TV",
         "description": "Choose the transports to enable. Android TV Remote provides push state; ADB and REST are fallbacks.",
         "data": {
           "host": "Host",

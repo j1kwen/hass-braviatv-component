@@ -1,4 +1,4 @@
-# Sony Bravia TV (Custom)
+# Sony Bravia TV
 
 A Home Assistant custom integration for Sony BRAVIA TVs. It uses separate domain
 `braviatv_custom`, so it can be installed alongside the core `braviatv`
@@ -45,7 +45,7 @@ State is push-first, with configurable fallback polling:
 
 1. HACS → Integrations → three-dot menu → **Custom repositories**.
 2. Add `https://github.com/j1kwen/hass-braviatv-component` as **Integration**.
-3. Install **Sony Bravia TV (Custom)** and restart Home Assistant.
+3. Install **Sony Bravia TV** and restart Home Assistant.
 
 ### Manual
 
@@ -54,7 +54,7 @@ directory and restart.
 
 ## Configuration
 
-Add **Sony Bravia TV (Custom)** from Settings → Devices & services. Discovered
+Add **Sony Bravia TV** from Settings → Devices & services. Discovered
 TVs appear automatically. Choose which transports to enable and complete the
 Android TV Remote pairing by entering the PIN shown on the TV.
 

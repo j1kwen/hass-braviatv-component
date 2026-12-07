@@ -1,6 +1,6 @@
 {
   "domain": "braviatv_custom",
-  "name": "Sony Bravia TV (Custom)",
+  "name": "Sony Bravia TV",
   "codeowners": ["@j1kwen"],
   "config_flow": true,
   "dependencies": ["ssdp"],

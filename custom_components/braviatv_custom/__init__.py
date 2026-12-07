@@ -1,4 +1,4 @@
-"""The Sony Bravia TV (Custom) integration."""
+"""The Sony Bravia TV integration."""
 
 from __future__ import annotations
 

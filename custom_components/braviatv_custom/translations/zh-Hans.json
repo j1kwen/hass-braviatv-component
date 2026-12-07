@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Sony Bravia TV（自定义）",
+        "title": "Sony Bravia TV",
         "description": "选择启用的连接方式。Android TV Remote 提供状态推送；ADB 和 REST 作为兜底。",
         "data": {
           "host": "主机",
