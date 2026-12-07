@@ -8,6 +8,7 @@ as fallback and for data that the push channels do not provide.
 from __future__ import annotations
 
 import asyncio
+import inspect
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import logging
@@ -237,12 +238,15 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
                 self.hass,
                 cookie_jar=CookieJar(unsafe=True, quote_cookie=False),
             )
-            self.rest = BraviaClient(
-                self.host,
-                self.mac,
-                session=session,
-                ssl=bool(self.config_entry.data.get(CONF_USE_SSL, False)),
-            )
+            client_kwargs: dict[str, Any] = {"session": session}
+            # pybravia >= 0.5 accepts ssl; the 0.3.x bundled with core does not.
+            # Pass it only when the installed client supports it so this
+            # integration works with either version.
+            if "ssl" in inspect.signature(BraviaClient).parameters:
+                client_kwargs["ssl"] = bool(
+                    self.config_entry.data.get(CONF_USE_SSL, False)
+                )
+            self.rest = BraviaClient(self.host, self.mac, **client_kwargs)
             if self.psk:
                 await self.rest.connect(psk=self.psk)
             self.data.rest_available = True

@@ -31,7 +31,7 @@
   "requirements": [
     "androidtvremote2==0.3.3",
     "adb-shell[async]==0.4.4",
-    "pybravia==0.5.3"
+    "pybravia>=0.5.3"
   ],
   "ssdp": [
     {
@@ -42,5 +42,5 @@
   "zeroconf": [
     "_androidtvremote2._tcp.local."
   ],
-  "version": "2.0.2"
+  "version": "2.0.3"
 }
