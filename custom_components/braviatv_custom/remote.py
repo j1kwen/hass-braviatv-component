@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from homeassistant.components.remote import RemoteEntity, RemoteEntityFeature
+import asyncio
+from collections.abc import Iterable
+from typing import Any
+
+from homeassistant.components.remote import (
+    DEFAULT_DELAY_SECS,
+    DEFAULT_NUM_REPEATS,
+    RemoteEntity,
+    RemoteServiceArgument,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -25,12 +34,6 @@ async def async_setup_entry(
 class BraviaTVRemote(BraviaTVEntity, RemoteEntity):
     """Send keys over Android TV Remote, REST or ADB."""
 
-    _attr_supported_features = (
-        RemoteEntityFeature.SEND_COMMAND
-        | RemoteEntityFeature.TURN_ON
-        | RemoteEntityFeature.TURN_OFF
-    )
-
     def __init__(self, coordinator: BraviaTVCoordinator) -> None:
         """Initialize the remote."""
         super().__init__(coordinator, "remote")
@@ -41,17 +44,22 @@ class BraviaTVRemote(BraviaTVEntity, RemoteEntity):
         """Return whether the TV is on."""
         return self.coordinator.data.is_on
 
-    async def async_turn_on(self, **kwargs) -> None:
+    async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the TV."""
         await self.coordinator.async_turn_on()
 
-    async def async_turn_off(self, **kwargs) -> None:
+    async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the TV."""
         await self.coordinator.async_turn_off()
 
-    async def async_send_command(self, command: list[str], **kwargs) -> None:
+    async def async_send_command(
+        self, command: Iterable[str], **kwargs: Any
+    ) -> None:
         """Send one or more keys."""
-        repeats = int(kwargs.get("repeat", 1))
+        repeats = int(kwargs.get(RemoteServiceArgument.NUM_REPEATS, DEFAULT_NUM_REPEATS))
+        delay = float(kwargs.get(RemoteServiceArgument.DELAY_SECS, DEFAULT_DELAY_SECS))
         for _ in range(repeats):
             for key in command:
                 await self.coordinator.async_send_key(key)
+                if delay:
+                    await asyncio.sleep(delay)
