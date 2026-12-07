@@ -14,13 +14,32 @@ from homeassistant.helpers.storage import STORAGE_DIR
 
 from .const import ADB_KEY, REMOTE_CERT, REMOTE_KEY
 
+# The stock androidtv_remote integration stores its paired certificate here.
+# Reusing it avoids forcing the user to pair the same TV a second time: the
+# TV only trusts certificates that completed the pairing handshake.
+CORE_REMOTE_CERT = "androidtv_remote_cert.pem"
+CORE_REMOTE_KEY = "androidtv_remote_key.pem"
+
+
+def _remote_cert_paths(hass: HomeAssistant) -> tuple[str, str]:
+    """Return cert/key paths, preferring an already-paired certificate."""
+    core_cert = hass.config.path(STORAGE_DIR, CORE_REMOTE_CERT)
+    core_key = hass.config.path(STORAGE_DIR, CORE_REMOTE_KEY)
+    if os.path.isfile(core_cert) and os.path.isfile(core_key):
+        return core_cert, core_key
+    return (
+        hass.config.path(STORAGE_DIR, REMOTE_CERT),
+        hass.config.path(STORAGE_DIR, REMOTE_KEY),
+    )
+
 
 def create_remote(hass: HomeAssistant, host: str) -> AndroidTVRemote:
     """Create an Android TV Remote protocol client."""
+    certfile, keyfile = _remote_cert_paths(hass)
     return AndroidTVRemote(
         client_name="Home Assistant",
-        certfile=hass.config.path(STORAGE_DIR, REMOTE_CERT),
-        keyfile=hass.config.path(STORAGE_DIR, REMOTE_KEY),
+        certfile=certfile,
+        keyfile=keyfile,
         host=host,
         loop=hass.loop,
         enable_ime=False,

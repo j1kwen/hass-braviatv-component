@@ -19,7 +19,9 @@
       "pair": {
         "title": "Pair with Android TV",
         "description": "Enter the PIN shown on {name}.",
-        "data": { "pin": "PIN" }
+        "data": {
+          "pin": "PIN"
+        }
       },
       "discover_confirm": {
         "title": "Set up {name}",
@@ -30,6 +32,17 @@
           "use_rest": "Use Sony REST IP Control",
           "psk": "IP Control pre-shared key",
           "adb_port": "ADB port"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-pair with Android TV",
+        "description": "The TV no longer trusts the saved certificate. Re-pair to restore push updates."
+      },
+      "reauth_pair": {
+        "title": "Enter PIN",
+        "description": "Enter the PIN shown on {name}.",
+        "data": {
+          "pin": "PIN"
         }
       }
     },

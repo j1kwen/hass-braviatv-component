@@ -228,6 +228,53 @@ class BraviaTVConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={"name": self._name},
         )
 
+    async def async_step_reauth(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Handle re-authentication when the TV no longer trusts our cert."""
+        entry = self._get_reauth_entry()
+        self._host = entry.data[CONF_HOST]
+        self._name = entry.data.get(CONF_NAME, DEFAULT_NAME)
+        self._mac = entry.data.get("mac", "00:00:00:00:00:00")
+        self._data = dict(entry.data)
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Confirm re-pairing with the TV."""
+        if user_input is not None:
+            self._api = create_remote(self.hass, self._host)
+            await ensure_remote_cert(self.hass)
+            try:
+                await self._api.async_start_pairing()
+            except (CannotConnect, ConnectionClosed):
+                return self.async_abort(reason="cannot_connect")
+            return await self.async_step_reauth_pair()
+
+        return self.async_show_form(step_id="reauth_confirm")
+
+    async def async_step_reauth_pair(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Enter the PIN shown on the TV during re-pairing."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                await self._api.async_finish_pairing(user_input["pin"])
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except ConnectionClosed:
+                return await self.async_step_reauth_confirm()
+            else:
+                entry = self._get_reauth_entry()
+                self.hass.config_entries.async_update_entry(entry, data=self._data)
+                return self.async_update_reload_and_abort(entry)
+
+        return self.async_show_form(
+            step_id="reauth_pair", data_schema=STEP_PIN, errors=errors
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(

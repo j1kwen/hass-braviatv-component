@@ -18,7 +18,12 @@ from typing import Any
 
 from adb_shell.adb_device_async import AdbDeviceTcpAsync
 from adb_shell.exceptions import AdbConnectionError
-from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed
+from androidtvremote2 import (
+    AndroidTVRemote,
+    CannotConnect,
+    ConnectionClosed,
+    InvalidAuth,
+)
 from aiohttp import CookieJar
 from pybravia import BraviaClient
 
@@ -156,6 +161,7 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
         self._logcat_task: asyncio.Task[None] | None = None
         self._last_event = 0.0
         self.data = BraviaData()
+        self.remote_auth_failed = False
         self._register_remote_callbacks()
 
     @callback
@@ -201,6 +207,7 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
             try:
                 await self.remote.async_connect()
                 self.data.remote_available = True
+                self.remote_auth_failed = False
                 self.data.is_on = bool(self.remote.is_on)
                 if self.remote.current_app:
                     self.data.app_id = self.remote.current_app
@@ -210,10 +217,23 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
                     if volume.get("max"):
                         self.data.volume_level = volume["level"] / volume["max"]
                     self.data.volume_muted = volume.get("muted")
+                # Keep reconnecting when the TV goes offline/standby so the
+                # protocol comes back automatically when it powers on.
+                self.remote.keep_reconnecting(self._on_remote_reauth)
+            except InvalidAuth as err:
+                # The TV does not trust our certificate - pairing is required.
+                self.data.remote_available = False
+                self.remote_auth_failed = True
+                self.data.connection_reason = "remote: need to pair again"
+                _LOGGER.warning("Android TV Remote needs pairing: %s", err)
+                self.config_entry.async_start_reauth(self.hass)
             except (CannotConnect, ConnectionClosed) as err:
                 self.data.remote_available = False
                 self.data.connection_reason = f"remote: {err}"
-                _LOGGER.warning("Android TV Remote unavailable: %s", err)
+                _LOGGER.debug("Android TV Remote unavailable: %s", err)
+                # Even if the first connect failed, keep retrying in the
+                # background - the TV may be in standby right now.
+                self.remote.keep_reconnecting(self._on_remote_reauth)
 
         if self.use_adb and self.adb is not None:
             self.data.adb_available = await self._adb_connect()
@@ -241,6 +261,14 @@ class BraviaTVCoordinator(DataUpdateCoordinator[BraviaData]):
                 )
             else:
                 self._logcat_adb = None
+
+    @callback
+    def _on_remote_reauth(self) -> None:
+        """Handle a pairing loss detected during background reconnect."""
+        self.data.remote_available = False
+        self.remote_auth_failed = True
+        self.data.connection_reason = "remote: need to pair again"
+        self.config_entry.async_start_reauth(self.hass)
 
     async def _adb_connect(self) -> bool:
         """Connect the built-in Python ADB client."""

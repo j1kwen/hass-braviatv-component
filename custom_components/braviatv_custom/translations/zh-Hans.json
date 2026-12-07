@@ -19,7 +19,9 @@
       "pair": {
         "title": "与 Android TV 配对",
         "description": "输入 {name} 上显示的 PIN 码。",
-        "data": { "pin": "PIN 码" }
+        "data": {
+          "pin": "PIN 码"
+        }
       },
       "discover_confirm": {
         "title": "设置 {name}",
@@ -30,6 +32,17 @@
           "use_rest": "使用 Sony REST IP 控制",
           "psk": "IP 控制预共享密钥",
           "adb_port": "ADB 端口"
+        }
+      },
+      "reauth_confirm": {
+        "title": "重新配对 Android TV",
+        "description": "电视已不再信任保存的证书，请重新配对以恢复状态推送。"
+      },
+      "reauth_pair": {
+        "title": "输入 PIN 码",
+        "description": "请输入电视 {name} 上显示的 PIN 码。",
+        "data": {
+          "pin": "PIN 码"
         }
       }
     },
